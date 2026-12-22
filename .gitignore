@@ -1,0 +1,9 @@
+node_modules/
+frontend/dist/
+.venv/
+__pycache__/
+.pytest_cache/
+backend/uploads/
+backend/*.db
+backend/.secret
+.env
