@@ -394,6 +394,7 @@ function Chat({ user, onBack }) {
 }
 
 const TABS = { all: "Explore", reels: "Reels", following: "Following", create: "＋ Post", people: "People", saved: "Saved", mine: "Me", plus: "⚡ Plus" };
+const TABS_SHORT = { all: "Home", reels: "Reels", following: "Feed", create: "＋ Post", people: "Find", saved: "Saved", mine: "Me", plus: "Plus" };
 
 export default function App() {
   const [user, setUser] = useState(localStorage.getItem("username"));
@@ -440,7 +441,10 @@ export default function App() {
       </main>
       <nav>
         {Object.entries(TABS).map(([key, label]) => (
-          <button key={key} className={tab === key ? "on" : ""} onClick={() => setTab(key)}>{label}</button>
+          <button key={key} className={tab === key ? "on" : ""} title={label} aria-label={label} onClick={() => setTab(key)}>
+            <span className="tab-full">{label}</span>
+            <span className="tab-short" aria-hidden="true">{TABS_SHORT[key]}</span>
+          </button>
         ))}
       </nav>
     </>
