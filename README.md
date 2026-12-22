@@ -144,4 +144,4 @@ Notes:
 
 ## License
 
-No license file is included in this repository.
+MIT. See [LICENSE](LICENSE).
