@@ -25,6 +25,23 @@ Open http://localhost:5173
 
 Run tests: `cd backend` then `python -m pytest`
 
+## Vibely Plus payments (Razorpay)
+
+1. Create a Razorpay account. Start in Test Mode.
+2. Create a monthly Plan in the dashboard and note its `plan_...` ID.
+3. Generate API keys.
+4. Add a webhook pointing to `https://YOUR-DOMAIN/api/razorpay/webhook`, with a secret,
+   for all `subscription.*` events.
+5. Set these environment variables, then restart the backend. Never commit them.
+
+- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`
+- `RAZORPAY_PLAN_ID`
+- `RAZORPAY_WEBHOOK_SECRET`
+- `PLUS_PRICE`: the label shown to users, which must match the Plan's amount
+
+Each subscription runs for 12 monthly payments, then the user subscribes again.
+Refunds are handled in the Razorpay dashboard and do not remove the badge automatically.
+
 ## Put it online
 
 GitHub Pages cannot run Flask. Use a host that runs Python.

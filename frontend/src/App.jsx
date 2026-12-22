@@ -25,6 +25,65 @@ async function api(path, { json, form, method } = {}) {
 
 const fail = (e) => alert(e.message);
 
+const Bolt = () => <span className="bolt" title="Vibely Plus" aria-label="Vibely Plus subscriber">⚡</span>;
+
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); reject(new Error("Could not load the payment window")); };
+    document.body.appendChild(script);
+  });
+}
+
+function Plus() {
+  const [plan, setPlan] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api("/plus").then(setPlan, fail);
+  useEffect(() => { load(); }, []);
+
+  async function subscribe() {
+    setBusy(true);
+    try {
+      await loadCheckout();
+      const { key, subscriptionId } = await api("/plus/subscribe", { method: "POST" });
+      new window.Razorpay({
+        key,
+        subscription_id: subscriptionId,
+        name: "Vibely Plus",
+        description: "Monthly subscription",
+        handler: (result) => api("/plus/verify", { json: result }).then(setPlan, fail).finally(() => setBusy(false)),
+        modal: { ondismiss: () => setBusy(false) },
+      }).open();
+    } catch (err) { fail(err); setBusy(false); load(); }
+  }
+
+  function cancel() {
+    if (!confirm("Cancel your subscription?")) return;
+    api("/plus/cancel", { method: "POST" }).then(setPlan, fail);
+  }
+
+  if (!plan) return null;
+  const live = ["authenticated", "active", "pending", "halted", "paused"].includes(plan.status);
+  return (
+    <div className="card col">
+      <h2>Vibely Plus <Bolt /></h2>
+      <p>Get the ⚡ badge next to your name.{plan.price && ` ${plan.price}, renews automatically.`}</p>
+      {!plan.enabled && <p>Payments are not set up yet.</p>}
+      {plan.plus && <p><b>You're subscribed.</b> Paid until {new Date(plan.paidUntil * 1000).toLocaleDateString()}.</p>}
+      {live && !plan.plus && !plan.cancelling && <p>Your payment is being processed.</p>}
+      {plan.cancelling && <p>Cancelled. You won't be charged again.</p>}
+      {plan.enabled && !plan.plus && !live && (
+        <button className="primary" disabled={busy} onClick={subscribe}>{busy ? "Opening..." : "Subscribe"}</button>
+      )}
+      {live && !plan.cancelling && <button className="link" onClick={cancel}>Cancel subscription</button>}
+      <button className="link" onClick={load}>Refresh status</button>
+    </div>
+  );
+}
+
 function Login({ onLogin }) {
   const [mode, setMode] = useState("login");
   async function submit(e) {
@@ -88,7 +147,7 @@ function Post({ post, onChange, onDelete }) {
     <article className="card col">
       <header className="row">
         <span className="avatar">{post.user[0].toUpperCase()}</span>
-        <b>{post.user}</b>
+        <b>{post.user}</b>{post.plus && <Bolt />}
         <span className="chip">{post.mood}</span>
         <small>{new Date(post.created * 1000).toLocaleDateString()}</small>
       </header>
@@ -247,7 +306,7 @@ function People() {
         <div key={u.id} className="card row">
           <span className="avatar">{u.username[0].toUpperCase()}</span>
           <span className="grow">
-            <b>{u.username}</b>
+            <b>{u.username}</b>{u.plus && <Bolt />}
             {u.match && <small className="match">Vibe Match: {u.mood}</small>}
           </span>
           <button onClick={() => api(`/users/${u.id}/follow`, { method: "POST" }).then(load, fail)}>
@@ -288,7 +347,7 @@ function Chat({ user, onBack }) {
   );
 }
 
-const TABS = { all: "Explore", reels: "Reels", following: "Following", create: "＋ Post", people: "People", saved: "Saved", mine: "Me" };
+const TABS = { all: "Explore", reels: "Reels", following: "Following", create: "＋ Post", people: "People", saved: "Saved", mine: "Me", plus: "⚡ Plus" };
 
 export default function App() {
   const [user, setUser] = useState(localStorage.getItem("username"));
@@ -313,6 +372,7 @@ export default function App() {
         )}
         {tab === "create" ? <Create onDone={() => setTab("all")} />
           : tab === "people" ? <People />
+          : tab === "plus" ? <Plus />
           : <Feed key={tab} mode={tab} />}
       </main>
       <nav>

@@ -12,6 +12,8 @@ from PIL import Image, ImageOps
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from payments import init_payments
+
 BASE = Path(__file__).parent
 DIST = BASE.parent / "frontend" / "dist"
 MOODS = ["Happy", "Calm", "Excited", "Study", "Travel"]
@@ -71,6 +73,19 @@ class Message(db.Model):
     text = db.Column(db.String(1000), nullable=False)
 
 
+class Subscription(db.Model):
+    user_id = db.Column(db.ForeignKey("user.id"), primary_key=True)
+    razorpay_id = db.Column(db.String(40), unique=True, nullable=False)
+    status = db.Column(db.String(20), nullable=False)
+    paid_until = db.Column(db.Integer, default=0, nullable=False)
+    cancelling = db.Column(db.Boolean, default=False, nullable=False)
+
+
+def is_plus(user_id):
+    row = db.session.get(Subscription, user_id)
+    return bool(row) and row.paid_until > now()
+
+
 def secret_key():
     if os.getenv("SECRET_KEY"):
         return os.environ["SECRET_KEY"]
@@ -116,6 +131,8 @@ def create_app(config=None):
     @app.errorhandler(404)
     @app.errorhandler(409)
     @app.errorhandler(413)
+    @app.errorhandler(502)
+    @app.errorhandler(503)
     def error(e):
         return jsonify(error=e.description), e.code
 
@@ -177,7 +194,7 @@ def create_app(config=None):
         return row[0] if row else None
 
     def view(post):
-        data = dict(id=post.id, user=post.author.username, mood=post.mood,
+        data = dict(id=post.id, user=post.author.username, plus=is_plus(post.user_id), mood=post.mood,
                     created=post.created, unlockAt=post.unlock_at,
                     mine=post.user_id == g.user.id, locked=post.unlock_at > now())
         if data["locked"]:
@@ -316,7 +333,7 @@ def create_app(config=None):
         found = []
         for u in query.order_by(User.username).limit(30):
             mood = top_mood(u.id)
-            found.append(dict(id=u.id, username=u.username, following=u.id in followed,
+            found.append(dict(id=u.id, username=u.username, plus=is_plus(u.id), following=u.id in followed,
                               mood=mood, match=bool(mine) and mood == mine))
         return jsonify(sorted(found, key=lambda u: not u["match"]))
 
@@ -368,6 +385,8 @@ def create_app(config=None):
             db.and_(Message.sender_id == user_id, Message.receiver_id == g.user.id))
         rows = Message.query.filter(pair).order_by(Message.id.desc()).limit(50).all()
         return jsonify([dict(id=m.id, text=m.text, mine=m.sender_id == g.user.id) for m in reversed(rows)])
+
+    init_payments(app, db, auth, Subscription, now)
 
     @app.get("/uploads/<path:name>")
     def uploads(name):
