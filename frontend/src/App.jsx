@@ -7,11 +7,16 @@ const CHALLENGES = ["Share something blue", "Show your view", "Post your favouri
 async function api(path, { json, form, method } = {}) {
   const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
   if (json) headers["Content-Type"] = "application/json";
-  const res = await fetch("/api" + path, {
-    method: method || (json || form ? "POST" : "GET"),
-    headers,
-    body: json ? JSON.stringify(json) : form,
-  });
+  let res;
+  try {
+    res = await fetch("/api" + path, {
+      method: method || (json || form ? "POST" : "GET"),
+      headers,
+      body: json ? JSON.stringify(json) : form,
+    });
+  } catch {
+    throw new Error("Cannot reach the server. Check that the backend is running.");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && path !== "/login") {
@@ -86,27 +91,51 @@ function Plus() {
 
 function Login({ onLogin }) {
   const [mode, setMode] = useState("login");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const creating = mode === "register";
+
+  function switchMode() {
+    setMode(creating ? "login" : "register");
+    setError("");
+  }
+
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(e.target));
+    data.username = String(data.username || "").trim();
+    setError("");
+    setBusy(true);
     try {
-      const data = await api("/" + mode, { json: Object.fromEntries(new FormData(e.target)) });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("username", data.username);
-      onLogin(data.username);
-    } catch (err) { fail(err); }
+      const session = await api("/" + mode, { json: data });
+      localStorage.setItem("token", session.token);
+      localStorage.setItem("username", session.username);
+      onLogin(session.username);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
   }
+
   return (
     <main className="login">
       <h1 className="logo">Vibely</h1>
       <p>Share your mood, not just your photos.</p>
       <form className="card col" onSubmit={submit}>
-        <input name="username" placeholder="Username" autoComplete="username" required />
-        <input name="password" type="password" placeholder="Password (8+ characters)" minLength={8} required />
-        <button className="primary">{mode === "login" ? "Log in" : "Create account"}</button>
+        <input name="username" placeholder="Username" autoComplete="username" maxLength={30} required />
+        <input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"}
+          placeholder={creating ? "Password (8+ characters)" : "Password"}
+          minLength={creating ? 8 : undefined} required />
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>
+          {busy ? "Please wait..." : creating ? "Create account" : "Log in"}
+        </button>
       </form>
-      <button className="link" onClick={() => setMode(mode === "login" ? "register" : "login")}>
-        {mode === "login" ? "New here? Create an account" : "Have an account? Log in"}
+      <button className="link" onClick={switchMode}>
+        {creating ? "Have an account? Log in" : "New here? Create an account"}
       </button>
+      {creating && <small>Usernames: 3 to 30 letters, numbers or _</small>}
     </main>
   );
 }
@@ -266,17 +295,33 @@ function Streak() {
 
 function Create({ onDone }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     const form = new FormData(e.target);
     const when = form.get("when");
+    const image = form.get("image");
+    const video = form.get("video");
+    const text = String(form.get("text") || "").trim();
+    const a = String(form.get("optionA") || "").trim();
+    const b = String(form.get("optionB") || "").trim();
+    const opens = when ? Math.floor(new Date(when).getTime() / 1000) : 0;
     form.delete("when");
-    if (when) form.set("unlockAt", Math.floor(new Date(when).getTime() / 1000));
-    if (!form.get("image").size) form.delete("image");
-    if (!form.get("video").size) form.delete("video");
+    if (when) form.set("unlockAt", opens);
+    if (!image.size) form.delete("image");
+    if (!video.size) form.delete("video");
+    let problem = "";
+    if (image.size && video.size) problem = "Choose a photo or a reel, not both.";
+    else if (video.size && when) problem = "A reel cannot be a time capsule.";
+    else if (!!a !== !!b) problem = "A poll needs both options.";
+    else if (!text && !image.size && !video.size) problem = "Add a photo or a reel, or write something.";
+    else if (when && !(opens > Date.now() / 1000)) problem = "Pick a time capsule date in the future.";
+    setError(problem);
+    if (problem) return;
     setBusy(true);
     try { await api("/posts", { form }); onDone(); }
-    catch (err) { fail(err); setBusy(false); }
+    catch (err) { setError(err.message); setBusy(false); }
   }
   return (
     <form className="card col" onSubmit={submit}>
@@ -287,6 +332,7 @@ function Create({ onDone }) {
       <input name="optionA" placeholder="Poll option 1 (optional)" />
       <input name="optionB" placeholder="Poll option 2 (optional)" />
       <label>Time capsule: open on (optional)<input type="datetime-local" name="when" /></label>
+      {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? "Posting..." : "Post"}</button>
     </form>
   );
@@ -353,6 +399,7 @@ export default function App() {
   const [user, setUser] = useState(localStorage.getItem("username"));
   const [tab, setTab] = useState("all");
   const [dark, setDark] = useState(true);
+  const [menu, setMenu] = useState(false);
   useEffect(() => { document.body.className = dark ? "" : "light"; }, [dark]);
   if (!user) return <Login onLogin={setUser} />;
   return (
@@ -361,7 +408,23 @@ export default function App() {
         <header className="row top">
           <h1 className="logo grow">Vibely</h1>
           <button onClick={() => setDark(!dark)}>{dark ? "Light" : "Dark"}</button>
-          <button onClick={() => { localStorage.clear(); setUser(null); }}>Log out</button>
+          <div className="account">
+            <button className="who" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              <span className="avatar" aria-hidden="true">{user[0].toUpperCase()}</span>
+              <span className="who-name">{user}</span>
+            </button>
+            {menu && (
+              <>
+                <button className="menu-close" aria-label="Close menu" onClick={() => setMenu(false)} />
+                <div className="menu card col" role="menu">
+                  <small>Signed in as</small>
+                  <b>{user}</b>
+                  <button className="link" role="menuitem"
+                    onClick={() => { localStorage.clear(); setUser(null); }}>Log out</button>
+                </div>
+              </>
+            )}
+          </div>
         </header>
         {tab === "all" && (
           <>

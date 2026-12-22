@@ -1,63 +1,147 @@
 # Vibely
 
-A mood-based photo sharing app: Flask, SQL (SQLite or PostgreSQL) and React.
+Vibely is a mood-based photo sharing app. Users post photos and short videos, tag each post with a mood, and
+follow other people. The app also has stories, streaks, polls, time capsules, direct messages and an optional
+paid badge, Vibely Plus.
 
-Features: accounts, photo posts, reels, posting streaks, Vibe Match, stories, likes, comments, saves, follows, direct
-messages, polls, time capsules, mood filters, daily challenge, search, dark mode.
+The backend is a Flask API with SQLAlchemy. You can run it on SQLite for development or on PostgreSQL in
+production. The frontend is a single-page React app built with Vite.
 
-## Run it (Python 3.10+, Node 20.19+)
+## Features
 
-Terminal 1, backend:
+| Area | What it does |
+| --- | --- |
+| Accounts | Register and log in with a username and a password. Sessions use signed tokens. |
+| Posts | Photo or text posts, each tagged with one mood: Happy, Calm, Excited, Study or Travel. |
+| Reels | Short videos in MP4 or WebM, up to 50 MB, with sound toggle. |
+| Discover | Explore feed, following feed, search, mood filter and saved posts. |
+| Social | Likes, comments, saves, follows, and direct messages with a 3-second refresh. |
+| Stories | Photo stories that are shown for 24 hours. |
+| Streaks | A daily posting streak, counted in the user's own time zone. |
+| Polls | Two-option polls on a post, with one vote per user. |
+| Time capsules | A post that stays locked until a date the author chooses. |
+| Vibe Match | People who share your most used mood are listed first. |
+| Daily challenge | One shared photo prompt for each day of the week. |
+| Vibely Plus | Monthly subscription through Razorpay. Subscribers get the ⚡ badge. |
 
-    cd backend
-    python -m venv .venv
-    .venv\Scripts\activate        (Mac/Linux: source .venv/bin/activate)
-    pip install -r requirements.txt
-    python app.py
+## Tech stack
 
-Terminal 2, frontend:
+- **Backend:** Python 3.10+, Flask 3, Flask-SQLAlchemy, Pillow, itsdangerous
+- **Database:** SQLite (development) or PostgreSQL (production)
+- **Frontend:** React 19, Vite 8, plain CSS
+- **Payments:** Razorpay subscriptions
+- **Tests:** pytest
 
-    cd frontend
-    npm install
-    npm run dev
+## Project structure
 
-Open http://localhost:5173
+```
+vibely/
+├── backend/
+│   ├── app.py           # App factory, models and API routes
+│   ├── payments.py      # Razorpay subscription routes
+│   ├── test_app.py      # pytest suite
+│   └── requirements.txt
+├── frontend/
+│   ├── src/App.jsx      # All React views and API calls
+│   ├── src/style.css    # Styles
+│   ├── vite.config.js   # Dev server and API proxy
+│   └── package.json
+└── README.md
+```
 
-Run tests: `cd backend` then `python -m pytest`
+## Getting started
 
-## Vibely Plus payments (Razorpay)
+Requirements: Python 3.10 or newer, Node.js 20.19 or newer, and npm. Use two terminals.
 
-1. Create a Razorpay account. Start in Test Mode.
-2. Create a monthly Plan in the dashboard and note its `plan_...` ID.
+### 1. Backend
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
+
+The API listens on `http://127.0.0.1:5000`. On the first run it creates `backend/vibely.db` and a
+`backend/.secret` file that holds a development signing key.
+
+### 2. Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite sends `/api` and `/uploads` requests to the backend.
+
+If you see "Cannot reach the server. Check that the backend is running." on the login page, the backend is
+not up or is on another port.
+
+### 3. Tests
+
+```bash
+cd backend
+python -m pytest
+```
+
+## Configuration
+
+Set these environment variables on the backend. Never commit them.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `SECRET_KEY` | Production | Long random value used to sign login tokens. A file key is used when it is missing. |
+| `DATABASE_URL` | Production | For example `postgresql+psycopg://user:password@host/dbname`. Defaults to SQLite. |
+| `RAZORPAY_KEY_ID` | Plus only | Razorpay API key ID. |
+| `RAZORPAY_KEY_SECRET` | Plus only | Razorpay API key secret. |
+| `RAZORPAY_PLAN_ID` | Plus only | Monthly plan ID from the Razorpay dashboard. |
+| `RAZORPAY_WEBHOOK_SECRET` | Plus only | Secret of the subscription webhook. |
+| `PLUS_PRICE` | Plus only | Price label shown to users. It must match the plan amount. |
+
+## Vibely Plus payments
+
+1. Create a Razorpay account and start in Test Mode.
+2. Create a monthly plan in the dashboard and copy its `plan_...` ID.
 3. Generate API keys.
-4. Add a webhook pointing to `https://YOUR-DOMAIN/api/razorpay/webhook`, with a secret,
-   for all `subscription.*` events.
-5. Set these environment variables, then restart the backend. Never commit them.
+4. Add a webhook that points to `https://YOUR-DOMAIN/api/razorpay/webhook`, with a secret, for all
+   `subscription.*` events.
+5. Set the `RAZORPAY_*` variables and `PLUS_PRICE`, then restart the backend.
 
-- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`
-- `RAZORPAY_PLAN_ID`
-- `RAZORPAY_WEBHOOK_SECRET`
-- `PLUS_PRICE`: the label shown to users, which must match the Plan's amount
+Each subscription runs for 12 monthly payments, then the user subscribes again. Refunds are handled in the
+Razorpay dashboard and do not remove the badge automatically.
 
-Each subscription runs for 12 monthly payments, then the user subscribes again.
-Refunds are handled in the Razorpay dashboard and do not remove the badge automatically.
-
-## Put it online
+## Deployment
 
 GitHub Pages cannot run Flask. Use a host that runs Python.
 
-    Build:  cd frontend && npm install && npm run build && cd ../backend && pip install -r requirements.txt gunicorn
-    Start:  cd backend && gunicorn "app:create_app()"
+```bash
+# Build step
+cd frontend && npm install && npm run build
+cd ../backend && pip install -r requirements.txt gunicorn
 
-Set these environment variables on the host:
+# Start step
+cd backend && gunicorn "app:create_app()"
+```
 
-- `SECRET_KEY`: a long random value
-- `DATABASE_URL`: for PostgreSQL, `postgresql+psycopg://user:password@host/dbname`
+The Flask app serves the built files from `frontend/dist`, so one host can serve both the API and the app.
 
-Photos are saved in `backend/uploads`. Use a persistent disk, or move them to
-object storage, otherwise a host may erase them on redeploy.
+Notes:
+
+- Set `SECRET_KEY` and `DATABASE_URL` on the host.
+- Uploaded photos and videos are saved in `backend/uploads`. Attach a persistent disk, or move the files to
+  object storage. Otherwise the host may erase them on redeploy.
 
 ## Before real users
 
-Add rate limiting, password reset, content reporting and blocking, database
-migrations, and a privacy policy. Storage is limited by your database and disk plan.
+- Add rate limiting on login and register.
+- Add password reset.
+- Add content reporting and blocking.
+- Add database migrations.
+- Add a privacy policy.
+- Review the storage limits of your database and disk plan.
+
+## License
+
+No license file is included in this repository.
