@@ -28,7 +28,7 @@ async function api(path, { json, form, method } = {}) {
       localStorage.clear();
       location.reload();
     }
-    throw new Error(data.error || "Something went wrong");
+    throw new Error(data.error || `Server error (${res.status}). Check that the backend is running.`);
   }
   return data;
 }
@@ -105,15 +105,11 @@ function Login({ onLogin }) {
     setError("");
   }
 
-  async function submit(e) {
-    e.preventDefault();
-    if (busy) return;
-    const data = Object.fromEntries(new FormData(e.target));
-    data.username = String(data.username || "").trim();
+  async function signIn(path, data) {
     setError("");
     setBusy(true);
     try {
-      const session = await api("/" + mode, { json: data });
+      const session = await api(path, { json: data });
       localStorage.setItem("token", session.token);
       localStorage.setItem("username", session.username);
       onLogin(session.username);
@@ -121,6 +117,19 @@ function Login({ onLogin }) {
       setError(err.message);
       setBusy(false);
     }
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(e.target));
+    data.username = String(data.username || "").trim();
+    await signIn("/" + mode, data);
+  }
+
+  function useDemo() {
+    if (busy) return;
+    signIn("/login", { username: "vibely", password: "vibely123" });
   }
 
   return (
@@ -140,6 +149,7 @@ function Login({ onLogin }) {
       <button className="link" onClick={switchMode}>
         {creating ? "Have an account? Log in" : "New here? Create an account"}
       </button>
+      <button className="link" disabled={busy} onClick={useDemo}>Look around with the demo account</button>
       {creating && <small>Usernames: 3 to 30 letters, numbers or _</small>}
     </main>
   );

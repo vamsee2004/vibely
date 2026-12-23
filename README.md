@@ -76,6 +76,10 @@ npm run dev
 
 Open `http://localhost:5173`. Vite sends `/api` and `/uploads` requests to the backend.
 
+A fresh database has three demo accounts: `vibely`, `maya` and `arjun`. The password for all of them is
+`vibely123`. The login page has a **Look around with the demo account** button, so a new visitor can enter
+the app in one click.
+
 If you see "Cannot reach the server. Check that the backend is running." on the login page, the backend is
 not up or is on another port.
 
@@ -132,6 +136,20 @@ Notes:
 - Set `SECRET_KEY` and `DATABASE_URL` on the host.
 - Uploaded photos and videos are saved in `backend/uploads`. Attach a persistent disk, or move the files to
   object storage. Otherwise the host may erase them on redeploy.
+
+### One container for any Docker host
+
+The `Dockerfile` builds the frontend and serves it from Flask. This works on Render, Railway, Fly.io and
+similar hosts.
+
+```bash
+docker build -t vibely .
+docker run -p 8000:8000 -e SECRET_KEY=change-me vibely
+```
+
+On the host, add the container port (`8000`) and set `SECRET_KEY`. Free plans usually have no persistent
+disk, so the database and uploads reset on each deploy. The demo accounts and their posts are made again
+automatically on the first request.
 
 ## Before real users
 

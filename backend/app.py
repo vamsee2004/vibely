@@ -17,6 +17,9 @@ from payments import init_payments
 BASE = Path(__file__).parent
 DIST = BASE.parent / "frontend" / "dist"
 MOODS = ["Happy", "Calm", "Excited", "Study", "Travel"]
+# Accounts that exist on a fresh database, so a new visitor can look around at once.
+DEMO_USER = ("vibely", "vibely123")
+DEMO_USERS = [DEMO_USER, ("maya", "vibely123"), ("arjun", "vibely123")]
 db = SQLAlchemy()
 
 
@@ -401,7 +404,27 @@ def create_app(config=None):
 
     with app.app_context():
         db.create_all()
+        seed_demo()
     return app
+
+
+def seed_demo():
+    """Add the demo accounts and a few posts on the first run. Never removes data."""
+    added = False
+    for name, password in DEMO_USERS:
+        if not User.query.filter_by(username=name).first():
+            db.session.add(User(username=name, password=generate_password_hash(password)))
+            added = True
+    if added:
+        db.session.commit()
+    first = User.query.filter_by(username=DEMO_USER[0]).first()
+    if first and not Post.query.filter_by(user_id=first.id).first():
+        starters = [("Happy", "First day on Vibely. Say hello in the comments."),
+                    ("Travel", "The best views are the ones you walk to."),
+                    ("Study", "Small steps every day beat one long night.")]
+        for mood, text in starters:
+            db.session.add(Post(user_id=first.id, mood=mood, text=text))
+        db.session.commit()
 
 
 if __name__ == "__main__":

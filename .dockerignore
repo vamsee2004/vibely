@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+backend/vibely.db
+backend/.secret
+backend/uploads
+frontend/dist
