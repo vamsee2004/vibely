@@ -167,6 +167,19 @@ def create_app(config=None):
             abort(401, "Wrong username or password")
         return session_for(user)
 
+    @app.post("/api/password")
+    @auth
+    def change_password():
+        current = str(body().get("current", ""))
+        new = str(body().get("next", ""))
+        if not check_password_hash(g.user.password, current):
+            abort(400, "The current password is wrong")
+        if len(new) < 8:
+            abort(400, "Password needs at least 8 characters")
+        g.user.password = generate_password_hash(new)
+        db.session.commit()
+        return jsonify(ok=True)
+
     def save_image(file):
         try:
             img = ImageOps.exif_transpose(Image.open(file)).convert("RGB")

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bookmark, Check, ChevronLeft, Compass, CreditCard, Film, Heart, Home, LogOut,
-  MessageCircle, Moon, Plus as PlusIcon, Send, Sun, Trash2, User, UserPlus, Users,
+  MessageCircle, Moon, Plus as PlusIcon, Send, Settings as SettingsIcon, Sun, Trash2, User, UserPlus,
+  Users,
   Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 
@@ -542,6 +543,46 @@ function Chat({ user, onBack }) {
   );
 }
 
+function Settings({ onBack }) {
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.target;
+    setError("");
+    setDone(false);
+    setBusy(true);
+    try {
+      await api("/password", { json: { current: form.current.value, next: form.next.value } });
+      form.reset();
+      setDone(true);
+    } catch (err) { setError(err.message); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="col settings">
+      <button className="link chat-head" onClick={onBack}><ChevronLeft size={18} /> Back</button>
+      <form className="card col" onSubmit={submit}>
+        <h2><SettingsIcon size={18} /> Settings</h2>
+        <label className="section-label">Change password
+          <input name="current" type="password" autoComplete="current-password" placeholder="Current password" required />
+        </label>
+        <label className="section-label">New password
+          <input name="next" type="password" autoComplete="new-password" placeholder="8 or more characters"
+            minLength={8} required />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        {done && <p className="ok" role="status">Password changed. Use the new one next time.</p>}
+        <button className="primary" disabled={busy}>{busy ? "Saving..." : "Change password"}</button>
+      </form>
+    </div>
+  );
+}
+
 const TABS = {
   all: { label: "Explore", short: "Home", Icon: Home },
   reels: { label: "Reels", short: "Reels", Icon: Film },
@@ -558,6 +599,7 @@ export default function App() {
   const [tab, setTab] = useState("all");
   const [dark, setDark] = useState(true);
   const [menu, setMenu] = useState(false);
+  const [settings, setSettings] = useState(false);
   useEffect(() => { document.body.className = dark ? "" : "light"; }, [dark]);
   if (!user) return <Login onLogin={setUser} />;
   return (
@@ -580,6 +622,10 @@ export default function App() {
                 <div className="menu card col" role="menu">
                   <small>Signed in as</small>
                   <b>{user}</b>
+                  <button className="link menu-item" role="menuitem"
+                    onClick={() => { setMenu(false); setSettings(true); }}>
+                    <SettingsIcon size={15} /> Settings
+                  </button>
                   <button className="link" role="menuitem"
                     onClick={() => { localStorage.clear(); setUser(null); }}>
                     <LogOut size={15} /> Log out
@@ -589,14 +635,15 @@ export default function App() {
             )}
           </div>
         </header>
-        {tab === "all" && (
+        {tab === "all" && !settings && (
           <>
             <Stories />
             <Streak />
             <div className="challenge"><small>Today's challenge</small><b>{CHALLENGES[new Date().getDay()]}</b></div>
           </>
         )}
-        {tab === "create" ? <Create onDone={() => setTab("all")} />
+        {settings ? <Settings onBack={() => setSettings(false)} />
+          : tab === "create" ? <Create onDone={() => setTab("all")} />
           : tab === "reels" ? <Reels />
           : tab === "people" ? <People />
           : tab === "plus" ? <Plus />
