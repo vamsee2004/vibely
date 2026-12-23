@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Bookmark, Check, ChevronLeft, Compass, CreditCard, Film, Heart, Home, LogOut,
+  MessageCircle, Moon, Plus as PlusIcon, Send, Sun, Trash2, User, UserPlus, Users,
+  Volume2, VolumeX, X, Zap,
+} from "lucide-react";
 
 const MOODS = ["Happy", "Calm", "Excited", "Study", "Travel"];
 const CHALLENGES = ["Share something blue", "Show your view", "Post your favourite food",
@@ -30,7 +35,7 @@ async function api(path, { json, form, method } = {}) {
 
 const fail = (e) => alert(e.message);
 
-const Bolt = () => <span className="bolt" title="Vibely Plus" aria-label="Vibely Plus subscriber">⚡</span>;
+const Bolt = () => <Zap className="bolt" size={14} title="Vibely Plus" aria-label="Vibely Plus subscriber" />;
 
 function loadCheckout() {
   if (window.Razorpay) return Promise.resolve();
@@ -75,7 +80,7 @@ function Plus() {
   return (
     <div className="card col">
       <h2>Vibely Plus <Bolt /></h2>
-      <p>Get the ⚡ badge next to your name.{plan.price && ` ${plan.price}, renews automatically.`}</p>
+      <p>Get the lightning badge next to your name.{plan.price && ` ${plan.price}, renews automatically.`}</p>
       {!plan.enabled && <p>Payments are not set up yet.</p>}
       {plan.plus && <p><b>You're subscribed.</b> Paid until {new Date(plan.paidUntil * 1000).toLocaleDateString()}.</p>}
       {live && !plan.plus && !plan.cancelling && <p>Your payment is being processed.</p>}
@@ -140,9 +145,17 @@ function Login({ onLogin }) {
   );
 }
 
-function Reel({ src }) {
+function when(ts) {
+  const mins = Math.round((Date.now() - ts * 1000) / 60000);
+  if (mins < 1) return "now";
+  if (mins < 60) return `${mins}m`;
+  if (mins < 1440) return `${Math.round(mins / 60)}h`;
+  if (mins < 10080) return `${Math.round(mins / 1440)}d`;
+  return new Date(ts * 1000).toLocaleDateString();
+}
+
+function Reel({ src, onDoubleTap, muted = true }) {
   const ref = useRef(null);
-  const [muted, setMuted] = useState(true);
   useEffect(() => {
     const video = ref.current;
     const watcher = new IntersectionObserver(
@@ -152,9 +165,12 @@ function Reel({ src }) {
     return () => watcher.disconnect();
   }, []);
   return (
-    <div className="reel">
+    <div className="post-media" onDoubleClick={onDoubleTap}>
       <video ref={ref} src={src} muted={muted} loop playsInline preload="metadata" />
-      <button onClick={() => setMuted(!muted)}>{muted ? "Sound off" : "Sound on"}</button>
+      <button className="media-sound" aria-label={muted ? "Turn sound on" : "Turn sound off"}
+        title={muted ? "Sound off" : "Sound on"} onClick={() => setMuted(!muted)}>
+        {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+      </button>
     </div>
   );
 }
@@ -162,6 +178,12 @@ function Reel({ src }) {
 function Post({ post, onChange, onDelete }) {
   const act = (kind, json) => api(`/posts/${post.id}/${kind}`, { json, method: "POST" }).then(onChange, fail);
   const total = post.poll?.reduce((n, o) => n + o.votes, 0);
+  const [burst, setBurst] = useState(0);
+  const input = useRef(null);
+  function doubleTap() {
+    if (!post.liked) act("like");
+    setBurst(Date.now());
+  }
   async function comment(e) {
     e.preventDefault();
     const form = e.target;
@@ -173,39 +195,62 @@ function Post({ post, onChange, onDelete }) {
     api(`/posts/${post.id}`, { method: "DELETE" }).then(() => onDelete(post.id), fail);
   }
   return (
-    <article className="card col">
-      <header className="row">
+    <article className="post card">
+      <header className="post-head row">
         <span className="avatar">{post.user[0].toUpperCase()}</span>
-        <b>{post.user}</b>{post.plus && <Bolt />}
-        <span className="chip">{post.mood}</span>
-        <small>{new Date(post.created * 1000).toLocaleDateString()}</small>
+        <span className="grow post-meta">
+          <b>{post.user} {post.plus && <Bolt />}</b>
+          <small>{post.mood} · {when(post.created)}</small>
+        </span>
+        {post.mine && (
+          <button className="icon-btn flat" aria-label="Delete post" title="Delete post" onClick={remove}>
+            <Trash2 size={17} />
+          </button>
+        )}
       </header>
       {post.locked ? (
         <p className="capsule">Time capsule. Opens {new Date(post.unlockAt * 1000).toLocaleString()}</p>
       ) : (
         <>
-          {post.image && <img src={post.image} alt={post.text || "Post"} loading="lazy"
-            onDoubleClick={() => !post.liked && act("like")} />}
-          {post.video && <Reel src={post.video} />}
-          {post.text && <p>{post.text}</p>}
-          {post.poll?.map((o) => (
-            <button key={o.key} className="poll" disabled={!!post.voted} onClick={() => act("vote", { choice: o.key })}>
-              {o.text}
-              {post.voted && <span>{Math.round((o.votes / total) * 100)}%</span>}
-            </button>
-          ))}
-          <div className="row">
-            <button onClick={() => act("like")}>{post.liked ? "♥" : "♡"} {post.likes}</button>
-            <button onClick={() => act("save")}>{post.saved ? "★ Saved" : "☆ Save"}</button>
+          {(post.image || post.video) && (
+            <div className="post-media" onDoubleClick={doubleTap}>
+              {post.image ? <img src={post.image} alt={post.text || `Post by ${post.user}`} loading="lazy" />
+                : <Reel src={post.video} onDoubleTap={doubleTap} />}
+              {burst > 0 && (
+                <span key={burst} className="heart-pop" onAnimationEnd={() => setBurst(0)}>
+                  <Heart size={92} fill="currentColor" strokeWidth={0} />
+                </span>
+              )}
+            </div>
+          )}
+          <div className="post-body col">
+            <div className="actions">
+              <button className={post.liked ? "liked" : ""} aria-label="Like" aria-pressed={post.liked} onClick={() => act("like")}>
+                <Heart size={23} fill={post.liked ? "currentColor" : "none"} />
+              </button>
+              <button aria-label="Comment" onClick={() => input.current?.focus()}>
+                <MessageCircle size={23} />
+              </button>
+              <button className={post.saved ? "saved" : ""} aria-label="Save" aria-pressed={post.saved} onClick={() => act("save")}>
+                <Bookmark size={23} fill={post.saved ? "currentColor" : "none"} />
+              </button>
+            </div>
+            {post.likes > 0 && <b className="likes">{post.likes} {post.likes === 1 ? "like" : "likes"}</b>}
+            {post.text && <p className="caption"><b>{post.user}</b> {post.text}</p>}
+            {post.poll?.map((o) => (
+              <button key={o.key} className="poll" disabled={!!post.voted} onClick={() => act("vote", { choice: o.key })}>
+                {o.text}
+                {post.voted && <span>{Math.round((o.votes / total) * 100)}%</span>}
+              </button>
+            ))}
+            {post.comments.map((c) => <div key={c.id} className="comment"><b>{c.user}</b> {c.text}</div>)}
+            <form className="row comment-form" onSubmit={comment}>
+              <input ref={input} name="text" placeholder="Add a comment…" required />
+              <button aria-label="Send comment"><Send size={16} /></button>
+            </form>
           </div>
-          {post.comments.map((c) => <div key={c.id}><b>{c.user}</b> {c.text}</div>)}
-          <form className="row" onSubmit={comment}>
-            <input name="text" placeholder="Add a comment" required />
-            <button>Send</button>
-          </form>
         </>
       )}
-      {post.mine && <button className="link" onClick={remove}>Delete</button>}
     </article>
   );
 }
@@ -243,6 +288,97 @@ function Feed({ mode }) {
       {!posts.length && <p className="empty">Nothing here yet.</p>}
       {more && <button onClick={() => load(posts.at(-1).id).catch(fail)}>Load more</button>}
     </>
+  );
+}
+
+function Reels() {
+  const [posts, setPosts] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    api("/posts?mode=reels")
+      .then((page) => { setPosts(page); setLoading(false); })
+      .catch((e) => { setError(e.message); setLoading(false); });
+  }, []);
+  const change = (next) => setPosts((all) => all.map((p) => (p.id === next.id ? next : p)));
+  if (loading) return <p className="empty">Loading reels…</p>;
+  if (error) return <p className="error">{error}</p>;
+  if (!posts.length) return <p className="empty">No reels yet. Post a video to start.</p>;
+  return (
+    <div className="reels">
+      {posts.map((p) => <ReelCard key={p.id} post={p} onChange={change} />)}
+    </div>
+  );
+}
+
+function ReelCard({ post, onChange }) {
+  const act = (kind, json) => api(`/posts/${post.id}/${kind}`, { json, method: "POST" }).then(onChange, fail);
+  const [muted, setMuted] = useState(true);
+  const [burst, setBurst] = useState(0);
+  const [sheet, setSheet] = useState(false);
+  const video = useRef(null);
+  useEffect(() => {
+    const el = video.current;
+    const watcher = new IntersectionObserver(
+      ([entry]) => (entry.isIntersecting ? el.play().catch(() => {}) : el.pause()),
+      { threshold: 0.7 });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, []);
+  function doubleTap() {
+    if (!post.liked) act("like");
+    setBurst(Date.now());
+  }
+  async function comment(e) {
+    e.preventDefault();
+    const form = e.target;
+    await act("comments", { text: form.text.value });
+    form.reset();
+  }
+  return (
+    <article className="reel-card">
+      <video ref={video} src={post.video} muted={muted} loop playsInline preload="metadata" onDoubleClick={doubleTap} />
+      {burst > 0 && (
+        <span key={burst} className="heart-pop" onAnimationEnd={() => setBurst(0)}>
+          <Heart size={100} fill="currentColor" strokeWidth={0} />
+        </span>
+      )}
+      <div className="reel-side">
+        <button className={post.liked ? "liked" : ""} aria-label="Like" aria-pressed={post.liked} onClick={() => act("like")}>
+          <Heart size={27} fill={post.liked ? "currentColor" : "none"} /><small>{post.likes}</small>
+        </button>
+        <button aria-label="Comments" onClick={() => setSheet(!sheet)}>
+          <MessageCircle size={27} /><small>{post.comments.length}</small>
+        </button>
+        <button className={post.saved ? "saved" : ""} aria-label="Save" aria-pressed={post.saved} onClick={() => act("save")}>
+          <Bookmark size={27} fill={post.saved ? "currentColor" : "none"} />
+        </button>
+        <button aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={() => setMuted(!muted)}>
+          {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+        </button>
+      </div>
+      <div className="reel-info">
+        <b>{post.user} {post.plus && <Bolt />}</b>
+        {post.text && <p>{post.text}</p>}
+        <small>{post.mood} · {when(post.created)}</small>
+      </div>
+      {sheet && (
+        <div className="reel-sheet">
+          <div className="row">
+            <b className="grow">Comments</b>
+            <button className="icon-btn flat" aria-label="Close comments" onClick={() => setSheet(false)}><X size={16} /></button>
+          </div>
+          <div className="reel-sheet-list">
+            {!post.comments.length && <small>No comments yet.</small>}
+            {post.comments.map((c) => <div key={c.id} className="comment"><b>{c.user}</b> {c.text}</div>)}
+          </div>
+          <form className="row comment-form" onSubmit={comment}>
+            <input name="text" placeholder="Add a comment…" required />
+            <button aria-label="Send comment"><Send size={16} /></button>
+          </form>
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -325,13 +461,13 @@ function Create({ onDone }) {
   }
   return (
     <form className="card col" onSubmit={submit}>
-      <label>Photo post<input type="file" name="image" accept="image/*" /></label>
-      <label>Or a reel (MP4 or WebM, under 50 MB)<input type="file" name="video" accept="video/mp4,video/webm" /></label>
+      <label className="section-label">Photo post<input type="file" name="image" accept="image/*" /></label>
+      <label className="section-label">Or a reel (MP4 or WebM, under 50 MB)<input type="file" name="video" accept="video/mp4,video/webm" /></label>
       <textarea name="text" rows={4} placeholder="What's your vibe?" />
       <select name="mood">{MOODS.map((m) => <option key={m}>{m}</option>)}</select>
       <input name="optionA" placeholder="Poll option 1 (optional)" />
       <input name="optionB" placeholder="Poll option 2 (optional)" />
-      <label>Time capsule: open on (optional)<input type="datetime-local" name="when" /></label>
+      <label className="section-label">Time capsule: open on (optional)<input type="datetime-local" name="when" /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? "Posting..." : "Post"}</button>
     </form>
@@ -349,16 +485,19 @@ function People() {
     <>
       <input placeholder="Find people" value={q} onChange={(e) => setQ(e.target.value)} />
       {users.map((u) => (
-        <div key={u.id} className="card row">
+        <div key={u.id} className="card row users-row">
           <span className="avatar">{u.username[0].toUpperCase()}</span>
           <span className="grow">
-            <b>{u.username}</b>{u.plus && <Bolt />}
+            <b>{u.username} {u.plus && <Bolt />}</b>
             {u.match && <small className="match">Vibe Match: {u.mood}</small>}
           </span>
-          <button onClick={() => api(`/users/${u.id}/follow`, { method: "POST" }).then(load, fail)}>
-            {u.following ? "Following" : "Follow"}
+          <button className={u.following ? "follow following" : "follow"}
+            onClick={() => api(`/users/${u.id}/follow`, { method: "POST" }).then(load, fail)}>
+            {u.following ? <><Check size={15} /> Following</> : <><UserPlus size={15} /> Follow</>}
           </button>
-          <button onClick={() => setChat(u)}>Message</button>
+          <button className="icon-btn" aria-label={`Message ${u.username}`} title="Message" onClick={() => setChat(u)}>
+            <Send size={17} />
+          </button>
         </div>
       ))}
     </>
@@ -383,18 +522,26 @@ function Chat({ user, onBack }) {
   }
   return (
     <div className="col">
-      <button className="link" onClick={onBack}>← {user.username}</button>
+      <button className="link chat-head" onClick={onBack}><ChevronLeft size={18} /> {user.username}</button>
       {messages.map((m) => <div key={m.id} className={m.mine ? "bubble mine" : "bubble"}>{m.text}</div>)}
       <form className="row" onSubmit={send}>
         <input name="text" placeholder="Message" required />
-        <button className="primary">Send</button>
+        <button className="primary" aria-label="Send message"><Send size={17} /></button>
       </form>
     </div>
   );
 }
 
-const TABS = { all: "Explore", reels: "Reels", following: "Following", create: "＋ Post", people: "People", saved: "Saved", mine: "Me", plus: "⚡ Plus" };
-const TABS_SHORT = { all: "Home", reels: "Reels", following: "Feed", create: "＋ Post", people: "Find", saved: "Saved", mine: "Me", plus: "Plus" };
+const TABS = {
+  all: { label: "Explore", short: "Home", Icon: Home },
+  reels: { label: "Reels", short: "Reels", Icon: Film },
+  following: { label: "Following", short: "Feed", Icon: Users },
+  create: { label: "Post", short: "Post", Icon: PlusIcon },
+  people: { label: "People", short: "Find", Icon: Compass },
+  saved: { label: "Saved", short: "Saved", Icon: Bookmark },
+  mine: { label: "Me", short: "Me", Icon: User },
+  plus: { label: "Plus", short: "Plus", Icon: CreditCard },
+};
 
 export default function App() {
   const [user, setUser] = useState(localStorage.getItem("username"));
@@ -408,7 +555,10 @@ export default function App() {
       <main>
         <header className="row top">
           <h1 className="logo grow">Vibely</h1>
-          <button onClick={() => setDark(!dark)}>{dark ? "Light" : "Dark"}</button>
+          <button className="icon-btn" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+            title={dark ? "Light theme" : "Dark theme"} onClick={() => setDark(!dark)}>
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           <div className="account">
             <button className="who" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
               <span className="avatar" aria-hidden="true">{user[0].toUpperCase()}</span>
@@ -421,7 +571,9 @@ export default function App() {
                   <small>Signed in as</small>
                   <b>{user}</b>
                   <button className="link" role="menuitem"
-                    onClick={() => { localStorage.clear(); setUser(null); }}>Log out</button>
+                    onClick={() => { localStorage.clear(); setUser(null); }}>
+                    <LogOut size={15} /> Log out
+                  </button>
                 </div>
               </>
             )}
@@ -435,15 +587,18 @@ export default function App() {
           </>
         )}
         {tab === "create" ? <Create onDone={() => setTab("all")} />
+          : tab === "reels" ? <Reels />
           : tab === "people" ? <People />
           : tab === "plus" ? <Plus />
           : <Feed key={tab} mode={tab} />}
       </main>
       <nav>
-        {Object.entries(TABS).map(([key, label]) => (
-          <button key={key} className={tab === key ? "on" : ""} title={label} aria-label={label} onClick={() => setTab(key)}>
+        {Object.entries(TABS).map(([key, { label, short, Icon }]) => (
+          <button key={key} className={tab === key ? "on" : ""} title={label} aria-label={label}
+            aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}>
+            <Icon size={20} aria-hidden="true" />
             <span className="tab-full">{label}</span>
-            <span className="tab-short" aria-hidden="true">{TABS_SHORT[key]}</span>
+            <span className="tab-short" aria-hidden="true">{short}</span>
           </button>
         ))}
       </nav>
