@@ -266,6 +266,37 @@ function Post({ post, onChange, onDelete }) {
   );
 }
 
+function VibeCard() {
+  const [posts, setPosts] = useState([]);
+  const [note, setNote] = useState("");
+  useEffect(() => { api("/posts?mode=mine").then(setPosts, fail); }, []);
+  if (!posts.length) return null;
+  const counts = MOODS.map((m) => [m, posts.filter((p) => p.mood === m).length])
+    .filter(([, n]) => n).sort((x, y) => y[1] - x[1]);
+  const text = `My vibe on Vibely is mostly ${counts[0][0]}. Join me: ${location.origin}`;
+  async function share() {
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); setNote("Copied. Paste it anywhere."); }
+    } catch (e) {
+      if (e.name !== "AbortError") setNote(text);
+    }
+  }
+  return (
+    <section className="card vibe col">
+      <small>Your last {posts.length} {posts.length === 1 ? "post" : "posts"}</small>
+      <h2>Mostly {counts[0][0]}</h2>
+      {counts.map(([m, n]) => (
+        <div key={m} className="bar">
+          <span>{m}</span><i style={{ width: `${(n / posts.length) * 60}%` }} /><span>{n}</span>
+        </div>
+      ))}
+      <button onClick={share}>Share my vibe</button>
+      {note && <small>{note}</small>}
+    </section>
+  );
+}
+
 function Feed({ mode }) {
   const [posts, setPosts] = useState([]);
   const [mood, setMood] = useState("");
@@ -284,6 +315,7 @@ function Feed({ mode }) {
 
   return (
     <>
+      {mode === "mine" && <VibeCard />}
       <div className="row">
         <input placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
@@ -445,6 +477,16 @@ function Streak() {
 function Create({ onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [length, setLength] = useState(0);
+  const [picked, setPicked] = useState("Happy");
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  function choose(e) {
+    const file = e.target.files[0];
+    const other = e.target.form.elements[e.target.name === "image" ? "video" : "image"];
+    other.value = "";
+    setPreview(file ? { url: URL.createObjectURL(file), video: e.target.name === "video" } : null);
+  }
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -473,11 +515,22 @@ function Create({ onDone }) {
     catch (err) { setError(err.message); setBusy(false); }
   }
   return (
-    <form className="card col" onSubmit={submit}>
-      <label className="section-label">Photo post<input type="file" name="image" accept="image/*" /></label>
-      <label className="section-label">Or a reel (MP4 or WebM, under 50 MB)<input type="file" name="video" accept="video/mp4,video/webm" /></label>
-      <textarea name="text" rows={4} placeholder="What's your vibe?" />
-      <select name="mood">{MOODS.map((m) => <option key={m}>{m}</option>)}</select>
+    <form className="card col composer" onSubmit={submit}>
+      {preview && (preview.video
+        ? <video className="preview" src={preview.url} controls muted playsInline />
+        : <img className="preview" src={preview.url} alt="Preview of your post" />)}
+      <label className="section-label">Photo post<input type="file" name="image" accept="image/*" onChange={choose} /></label>
+      <label className="section-label">Or a reel (MP4 or WebM, under 50 MB)<input type="file" name="video" accept="video/mp4,video/webm" onChange={choose} /></label>
+      <textarea name="text" rows={4} placeholder="What's your vibe?"
+        onChange={(e) => setLength(e.target.value.length)} />
+      <small>{length} characters</small>
+      <input type="hidden" name="mood" value={picked} />
+      <div className="chips" role="group" aria-label="Mood of this post">
+        {MOODS.map((m) => (
+          <button type="button" key={m} className={picked === m ? "on" : ""} aria-pressed={picked === m}
+            onClick={() => setPicked(m)}>{m}</button>
+        ))}
+      </div>
       <input name="optionA" placeholder="Poll option 1 (optional)" />
       <input name="optionB" placeholder="Poll option 2 (optional)" />
       <label className="section-label">Time capsule: open on (optional)<input type="datetime-local" name="when" /></label>

@@ -270,3 +270,20 @@ input[type="file"]::file-selector-button {
   nav { top: 16px; bottom: 16px; left: 16px; transform: none; width: 210px; flex-direction: column; justify-content: flex-start; gap: 4px; }
   nav button { display: flex; align-items: center; flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: .95rem; }
 }
+
+.vibe { padding: 18px; gap: 10px; }
+.vibe h2 { margin: 0; }
+.bar { display: flex; align-items: center; gap: 10px; }
+.bar span:first-child { width: 72px; }
+.bar i { height: 10px; border-radius: 99px; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .post { animation: rise .4s ease both; }
+  .actions button { transition: transform .15s; }
+  .actions button:active { transform: scale(1.35); }
+  .bar i { animation: grow .7s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes grow { from { width: 0; } }
+}
+
+.composer { padding: 16px; }
+.preview { width: 100%; max-height: 420px; object-fit: contain; border-radius: 14px; background: #000; }
