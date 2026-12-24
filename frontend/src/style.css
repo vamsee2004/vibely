@@ -287,3 +287,7 @@ input[type="file"]::file-selector-button {
 
 .composer { padding: 16px; }
 .preview { width: 100%; max-height: 420px; object-fit: contain; border-radius: 14px; background: #000; }
+
+.chat-row { width: 100%; text-align: left; align-items: center; padding: 12px; }
+.chat-row .col { gap: 2px; min-width: 0; }
+.chat-row small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

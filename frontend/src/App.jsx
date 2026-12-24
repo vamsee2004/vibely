@@ -598,6 +598,37 @@ function Chat({ user, onBack }) {
   );
 }
 
+function Messages() {
+  const [chats, setChats] = useState(null);
+  const [chat, setChat] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    if (chat) return;
+    const load = () => api("/inbox").then(setChats).catch(() => {});
+    load();
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  }, [chat]);
+  if (chat) return <Chat user={chat} onBack={() => setChat(null)} />;
+  const shown = (chats || []).filter((c) => c.username.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <>
+      <h2>Messages</h2>
+      <input placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} />
+      {shown.map((c) => (
+        <button key={c.id} className="card row chat-row" onClick={() => setChat(c)}>
+          <span className="avatar">{c.username[0].toUpperCase()}</span>
+          <span className="grow col">
+            <b>{c.username}</b>
+            <small>{c.mine ? "You: " : ""}{c.last}</small>
+          </span>
+        </button>
+      ))}
+      {chats && !chats.length && <p className="empty">No messages yet. Start a chat from the People tab.</p>}
+    </>
+  );
+}
+
 function Settings({ onBack }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -660,6 +691,10 @@ export default function App() {
       <main>
         <header className="row top">
           <h1 className="logo grow">Vibely</h1>
+          <button className="icon-btn" aria-label="Messages" title="Messages"
+            onClick={() => { setSettings(false); setTab("messages"); }}>
+            <MessageCircle size={20} />
+          </button>
           <div className="account">
             <button className="who" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
               <span className="avatar" aria-hidden="true">{user[0].toUpperCase()}</span>
@@ -695,6 +730,7 @@ export default function App() {
           : tab === "create" ? <Create onDone={() => setTab("all")} />
           : tab === "reels" ? <Reels />
           : tab === "people" ? <People />
+          : tab === "messages" ? <Messages />
           : tab === "plus" ? <Plus />
           : <Feed key={tab} mode={tab} />}
       </main>

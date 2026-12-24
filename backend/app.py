@@ -402,6 +402,20 @@ def create_app(config=None):
         rows = Message.query.filter(pair).order_by(Message.id.desc()).limit(50).all()
         return jsonify([dict(id=m.id, text=m.text, mine=m.sender_id == g.user.id) for m in reversed(rows)])
 
+    @app.get("/api/inbox")
+    @auth
+    def inbox():
+        me = g.user.id
+        rows = (Message.query.filter(db.or_(Message.sender_id == me, Message.receiver_id == me))
+                .order_by(Message.id.desc()).limit(500).all())
+        chats = {}
+        for m in rows:
+            other = m.receiver_id if m.sender_id == me else m.sender_id
+            if other not in chats:
+                chats[other] = dict(id=other, username=db.session.get(User, other).username,
+                                    last=m.text, mine=m.sender_id == me)
+        return jsonify(list(chats.values()))
+
     init_payments(app, db, auth, Subscription, now)
 
     @app.get("/uploads/<path:name>")
