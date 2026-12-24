@@ -3,3 +3,7 @@ import App from "./App.jsx";
 import "./style.css";
 
 createRoot(document.getElementById("root")).render(<App />);
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('/sw.js');
+}

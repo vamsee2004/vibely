@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bookmark, Check, ChevronLeft, Compass, CreditCard, Film, Heart, Home, LogOut,
-  MessageCircle, Moon, Plus as PlusIcon, Send, Settings as SettingsIcon, Sun, Trash2, User, UserPlus,
+  MessageCircle, Plus as PlusIcon, Send, Settings as SettingsIcon, Trash2, User, UserPlus,
   Users,
   Volume2, VolumeX, X, Zap,
 } from "lucide-react";
@@ -286,10 +286,12 @@ function Feed({ mode }) {
     <>
       <div className="row">
         <input placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={mood} onChange={(e) => setMood(e.target.value)}>
-          <option value="">All moods</option>
-          {MOODS.map((m) => <option key={m}>{m}</option>)}
-        </select>
+        </div>
+      <div className="chips" role="group" aria-label="Filter by mood">
+        {["", ...MOODS].map((m) => (
+          <button key={m} className={mood === m ? "on" : ""} aria-pressed={mood === m}
+            onClick={() => setMood(m)}>{m || "All moods"}</button>
+        ))}
       </div>
       {posts.map((p) => (
         <Post key={p.id} post={p}
@@ -597,20 +599,14 @@ const TABS = {
 export default function App() {
   const [user, setUser] = useState(localStorage.getItem("username"));
   const [tab, setTab] = useState("all");
-  const [dark, setDark] = useState(true);
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
-  useEffect(() => { document.body.className = dark ? "" : "light"; }, [dark]);
   if (!user) return <Login onLogin={setUser} />;
   return (
     <>
       <main>
         <header className="row top">
           <h1 className="logo grow">Vibely</h1>
-          <button className="icon-btn" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-            title={dark ? "Light theme" : "Dark theme"} onClick={() => setDark(!dark)}>
-            {dark ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
           <div className="account">
             <button className="who" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
               <span className="avatar" aria-hidden="true">{user[0].toUpperCase()}</span>

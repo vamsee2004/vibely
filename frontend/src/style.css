@@ -14,19 +14,6 @@
   --shadow: 0 18px 40px #0006;
   --ring: 0 0 0 1px #ffffff12 inset;
 }
-body.light {
-  --bg: #f6f5fb;
-  --glow1: #8b5cf61f;
-  --glow2: #06b6d41f;
-  --card: #ffffff;
-  --card-soft: #f1eefb;
-  --ink: #17142a;
-  --mute: #6b6689;
-  --line: #e6e1f4;
-  --danger: #c0273f;
-  --shadow: 0 16px 34px #3c2a7a14;
-  --ring: 0 0 0 1px #ffffff inset;
-}
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -273,4 +260,13 @@ input[type="file"]::file-selector-button {
   nav button svg { width: 19px; height: 19px; }
   .tab-full { display: none; }
   .tab-short { display: inline; }
+}
+
+.chips { display: flex; gap: 8px; overflow-x: auto; }
+.chips button { flex: none; border-radius: 99px; }
+.chips .on { background: var(--accent); color: #fff; }
+@media (min-width: 900px) {
+  main { max-width: 680px; padding-bottom: 32px; margin-left: max(244px, calc(50% - 340px)); }
+  nav { top: 16px; bottom: 16px; left: 16px; transform: none; width: 210px; flex-direction: column; justify-content: flex-start; gap: 4px; }
+  nav button { display: flex; align-items: center; flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 14px; font-size: .95rem; }
 }
